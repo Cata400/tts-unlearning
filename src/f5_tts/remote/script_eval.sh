@@ -155,7 +155,3 @@ echo "Evaluating WER"
 python3 ./eval/eval_libritts.py --eval_task wer --config_name $CONFIG_NAME  --gen_wav_dir $GEN_WAV_DIR --processed_libritts_path $PROCESSED_LIBRITTS_PATH
 echo "Evaluating UTMOSv2"
 python3 ./eval/eval_libritts.py --eval_task utmosv2 --config_name $CONFIG_NAME --gen_wav_dir $GEN_WAV_DIR --processed_libritts_path $PROCESSED_LIBRITTS_PATH
-echo "Evaluating spk-ZRF"
-python3 ./eval/eval_libritts.py --eval_task spk-ZRF --config_name $CONFIG_NAME --gen_wav_dir $GEN_WAV_DIR --processed_libritts_path $PROCESSED_LIBRITTS_PATH --gen_wav_dir_pretrained_unconditional $GEN_WAV_DIR_PRETRAINED_UNCONDITIONAL --sim_model_type $SIM_MODEL_TYPE
-echo "Evaluating DIVERSITY"
-python3 ./eval/eval_libritts.py --eval_task diversity --config_name $CONFIG_NAME --gen_wav_dir $GEN_WAV_DIR --processed_libritts_path $PROCESSED_LIBRITTS_PATH --sim_model_type $SIM_MODEL_TYPE

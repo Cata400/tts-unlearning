@@ -1033,6 +1033,8 @@ class TrainerUnlearn:  # TODO add info logger
                         )
 
                         if not self.unlearn_params.get("use_torchjd", False):
+                            # type 1
+                            # loss = retain_loss * (1 - self.unlearn_params["forget_ratio"]) + forget_loss * self.unlearn_params["forget_ratio"]
                             # type 2
                             loss = retain_loss + self.unlearn_params["forget_ratio"] * forget_loss
                     else:

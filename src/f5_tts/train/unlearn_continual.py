@@ -65,6 +65,12 @@ def main(model_cfg):
     continual_params = OmegaConf.to_container(model_cfg.continual, resolve=True)
     print(f"Continual unlearning params: {continual_params}")
 
+    if continual_params.get("ewc_forget_only", False):
+        assert unlearn_method == "SGU" and not unlearn_params.get("always_retain_and_forget", False), (
+            "continual.ewc_forget_only needs SGU with always_retain_and_forget: False "
+            "(it gates the EWC term on the per-update forget/retain draw)"
+        )
+
     forget_speakers = list(model_cfg.unlearn.forget_speakers)
     assert len(forget_speakers) > 0, "unlearn.forget_speakers must list at least one speaker"
     print(f"Continual unlearning order: {forget_speakers}")

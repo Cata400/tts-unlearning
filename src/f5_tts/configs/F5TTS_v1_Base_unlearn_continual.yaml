@@ -126,8 +126,8 @@ ckpts:
 
 unlearn:
   random_seed: 42
-  forget_speakers: [196, 26, 40, 78, 87]
-  # forget_speakers: [196, 26, 87, 78, 40]
+  # forget_speakers: [196, 26, 40, 78, 87]
+  forget_speakers: [196, 26, 87, 78, 40]
   # forget_speakers: [40, 6209, 1088, 7447, 7505]
   unlearn_methods:
     TGU:
@@ -159,8 +159,10 @@ continual:
   fisher_normalize: none # none | mean | max
   penalty_reduction: sum # sum | mean
   anchor: step_start # step_start | pretrained
+  ewc_forget_only: False # SGU alternating mode only. True -> add the EWC term only on updates that draw the forget loss
+                         # (rand < forget_ratio); retain updates use the plain task loss. False -> EWC on every update.
   include_future_forget_speakers_in_retain: False # when False, speakers that will be unlearned at a LATER step are dropped from this step's data entirely.
-  resume: True # skip steps whose final checkpoint already exists and chain from it
+  resume: False # skip steps whose final checkpoint already exists and chain from it
   init_from_ema: True # True | False. Which payload of the previous step's final checkpoint this step starts from:
 
 hydra:

@@ -68,6 +68,7 @@ class TrainerUnlearnContinual(TrainerUnlearn):
         "anchor",
         "penalty_reduction",
         "init_from_ema",
+        "ewc_forget_only",
     )
 
     def __init__(self, *args, continual_params: dict | None = None, **kwargs):
@@ -100,6 +101,8 @@ class TrainerUnlearnContinual(TrainerUnlearn):
                 f"continual.penalty_reduction must be one of {VALID_PENALTY_REDUCTIONS}, "
                 f"got {self.ewc_penalty_reduction!r}"
             )
+
+        self.ewc_forget_only = bool(continual_params.get("ewc_forget_only", False))
 
         self.fisher_profile_steps = int(continual_params.get("fisher_profile_steps", 200))
         self.fisher_loss_source = str(continual_params.get("fisher_loss_source", "retain"))
@@ -263,6 +266,7 @@ class TrainerUnlearnContinual(TrainerUnlearn):
             "anchor": self.ewc_anchor_mode,
             "penalty_reduction": self.ewc_penalty_reduction,
             "init_from_ema": int(self.init_from_ema),
+            "ewc_forget_only": int(self.ewc_forget_only),
         }[key]
 
     # ------------------------------------------------------------------ #
@@ -601,10 +605,17 @@ class TrainerUnlearnContinual(TrainerUnlearn):
     # per-step training loops
     # ------------------------------------------------------------------ #
 
-    def _ewc_terms(self, anchor: EWCAnchor | None):
-        """`(penalty, weighted_term)` for this update, or `(None, None)` when EWC is off."""
+    def _ewc_terms(self, anchor: EWCAnchor | None, apply: bool = True):
+        """`(penalty, weighted_term)` for this update, or `(None, None)` when EWC is off.
+
+        With `apply=False` the penalty is still computed (without autograd) so it keeps being logged,
+        but no term is returned, so nothing is added to the loss.
+        """
         if anchor is None:
             return None, None
+        if not apply:
+            with torch.no_grad():
+                return anchor.penalty(), None
         penalty = anchor.penalty()
         return penalty, self.ewc_lambda * penalty
 
@@ -615,8 +626,9 @@ class TrainerUnlearnContinual(TrainerUnlearn):
             "task_loss": task_loss.item(),
             "lr": self.scheduler.get_last_lr()[0],
         }
-        if ewc_term is not None:
+        if ewc_penalty is not None:
             scalars["ewc_penalty"] = ewc_penalty.item()
+        if ewc_term is not None:
             scalars["ewc_loss"] = ewc_term.item()
             scalars["ewc_task_loss_ratio"] = scalars["ewc_loss"] / max(abs(scalars["task_loss"]), 1e-12)
         return scalars
@@ -825,9 +837,12 @@ class TrainerUnlearnContinual(TrainerUnlearn):
                         if not self.unlearn_params.get("use_torchjd", False):
                             # type 2
                             task_loss = retain_loss + self.unlearn_params["forget_ratio"] * forget_loss
+                        apply_ewc = True
                     else:
                         do_forget = torch.rand((1,)).item() < self.unlearn_params["forget_ratio"]
-                        if do_forget and mel_spec_forget.numel() > 0:  # if there is at least one forget sample
+                        forget_update = do_forget and mel_spec_forget.numel() > 0
+                        apply_ewc = forget_update or not self.ewc_forget_only
+                        if forget_update:  # if there is at least one forget sample
                             mel_spec_concat = torch.cat([mel_spec_forget, mel_spec_retain], dim=1)
                             text_inputs_concat = [
                                 text_inputs_forget[i] + " " + text_inputs_retain[i]
@@ -851,7 +866,7 @@ class TrainerUnlearnContinual(TrainerUnlearn):
                                 forget=False,
                             )
 
-                    ewc_penalty, ewc_term = self._ewc_terms(anchor)
+                    ewc_penalty, ewc_term = self._ewc_terms(anchor, apply=apply_ewc)
 
                     if not self.unlearn_params.get("use_torchjd", False):
                         loss = task_loss if ewc_term is None else task_loss + ewc_term

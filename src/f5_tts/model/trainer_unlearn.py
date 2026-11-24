@@ -167,12 +167,7 @@ class TrainerUnlearn:  # TODO add info logger
         self.duration_predictor = duration_predictor
         self.bnb_optimizer = bnb_optimizer
 
-        if bnb_optimizer:
-            import bitsandbytes as bnb
-
-            self.optimizer = bnb.optim.AdamW8bit(model.parameters(), lr=learning_rate)
-        else:
-            self.optimizer = AdamW(model.parameters(), lr=learning_rate)
+        self.optimizer = self._build_optimizer(model.parameters())
         self.teacher, self.model, self.optimizer = self.accelerator.prepare(self.teacher, self.model, self.optimizer)
 
         self.unlearn_params = unlearn_params
@@ -191,6 +186,30 @@ class TrainerUnlearn:  # TODO add info logger
     @property
     def is_main(self):
         return self.accelerator.is_main_process
+
+    def _build_optimizer(self, params):
+        """AdamW (or bnb AdamW8bit) unless `optim.optimizer.name` selects another optimizer."""
+        optimizer_cfg = self.model_cfg_dict.get("optim", {}).get("optimizer") or {}
+        if optimizer_cfg.get("name", "AdamW") == "Scion":
+            from f5_tts.model.optimizers.scion import Scion
+
+            return Scion(
+                params,
+                lr=self.learning_rate,
+                momentum=optimizer_cfg.get("momentum", 1.0),
+                norm=optimizer_cfg.get("norm", "Auto"),
+                norm_kwargs=optimizer_cfg.get("norm_kwargs"),
+                scale=optimizer_cfg.get("radius", 1.0),
+                unconstrained=optimizer_cfg.get("unconstrained", False),
+            )
+        if optimizer_cfg.get("name", "AdamW") != "AdamW":
+            raise ValueError(f"Unknown optim.optimizer.name: {optimizer_cfg['name']!r} (expected AdamW | Scion)")
+
+        if self.bnb_optimizer:
+            import bitsandbytes as bnb
+
+            return bnb.optim.AdamW8bit(params, lr=self.learning_rate)
+        return AdamW(params, lr=self.learning_rate)
 
     def _define_wandb_metrics(self):
         wandb.define_metric("train_step")
@@ -227,12 +246,7 @@ class TrainerUnlearn:  # TODO add info logger
         if not trainable_params:
             raise ValueError(f"{context} reset found no trainable parameters for the optimizer.")
 
-        if self.bnb_optimizer:
-            import bitsandbytes as bnb
-
-            self.optimizer = bnb.optim.AdamW8bit(trainable_params, lr=self.learning_rate)
-        else:
-            self.optimizer = AdamW(trainable_params, lr=self.learning_rate)
+        self.optimizer = self._build_optimizer(trainable_params)
 
         if self.is_main:
             self.ema_model = EMA(self.model, include_online_model=False, **self.ema_kwargs)

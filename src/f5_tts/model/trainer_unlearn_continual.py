@@ -7,7 +7,6 @@ import os
 
 import torch
 from ema_pytorch import EMA
-from torch.optim import AdamW
 from torch.utils.data import Dataset
 from torchjd import autojac
 from torchjd.autojac import jac_to_grad
@@ -280,12 +279,7 @@ class TrainerUnlearnContinual(TrainerUnlearn):
         the strip holds dead references and would silently stop updating the model. This mirrors
         what `TrainerUnlearn.__init__` does, and runs before the strategy's own (optional) reset.
         """
-        if self.bnb_optimizer:
-            import bitsandbytes as bnb
-
-            self.optimizer = bnb.optim.AdamW8bit(self.model.parameters(), lr=self.learning_rate)
-        else:
-            self.optimizer = AdamW(self.model.parameters(), lr=self.learning_rate)
+        self.optimizer = self._build_optimizer(self.model.parameters())
 
         if self.is_main:
             self.ema_model = EMA(self.model, include_online_model=False, **self.ema_kwargs)

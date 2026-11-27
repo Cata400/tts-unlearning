@@ -69,6 +69,7 @@ model:
       profile_steps: 1000 # number of batches for averaging squared gradients (diagonal empirical Fisher)
       loss_source: combined # combined | retain | forget: which loss backward drives the Fisher estimate
       param_filter: all # all | weights_only: restrict scored params to names containing "weight"
+      score_subset: null # null | v1 | v2: score whole block (null) or only the params that version selects
       log_wandb: True
     svdiff:
       use: False

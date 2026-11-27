@@ -85,6 +85,14 @@ class FimDitBlocksMlpStrategy(FineTuningStrategy):
             )
         self.param_filter = param_filter
 
+        # None scores every param in a block; "v1"/"v2" score only the params that version's filter selects.
+        score_subset = config.get("score_subset")
+        if score_subset is not None and score_subset not in _VALID_VERSIONS:
+            raise ValueError(
+                f"fim_dit_blocks_mlp.score_subset must be null or one of {_VALID_VERSIONS}, got {score_subset!r}"
+            )
+        self.score_subset = score_subset
+
         self.log_wandb = bool(config.get("log_wandb", False))
         self.block_module_prefix = str(config.get("block_module_prefix", "transformer_blocks"))
 
@@ -106,6 +114,14 @@ class FimDitBlocksMlpStrategy(FineTuningStrategy):
         scored_names = [
             name for name in select_scored_param_names(unwrapped_model, self.param_filter) if prefix_token in name
         ]
+        if self.score_subset is not None:
+            all_blocks = {int(m.group(1)) for n in scored_names if (m := self._block_index_re.search(n))}
+            subset = set(
+                select_dit_block_mlp_param_names(
+                    unwrapped_model, all_blocks, self.score_subset, self.block_module_prefix
+                )
+            )
+            scored_names = [n for n in scored_names if n in subset]
         if not scored_names:
             print(f"[{self.name}] no trainable DiT-block parameters match the current filter; skipping.")
             return

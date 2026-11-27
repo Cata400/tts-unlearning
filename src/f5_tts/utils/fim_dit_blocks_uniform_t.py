@@ -70,10 +70,10 @@ def compute_fisher_uniform_t(trainer, unwrapped_model, scored_names, *, profile_
         for t in TIMES:
             with fixed_time(t):
                 retain_loss, forget_loss = trainer._compute_pre_grad_losses(batch, method)
-            # loss = select_loss(trainer, method, retain_loss, forget_loss, loss_source)
+            loss = select_loss(trainer, method, retain_loss, forget_loss, loss_source)
             # loss = select_loss(trainer, method, retain_loss, forget_loss, "retain")
             # loss = select_loss(trainer, method, retain_loss, forget_loss, "forget")
-            loss = select_loss(trainer, "TGU", retain_loss, forget_loss, "loss_source")
+            # loss = select_loss(trainer, "TGU", retain_loss, forget_loss, "loss_source")
             if not loss.requires_grad:
                 continue
             trainer.accelerator.backward(loss)
